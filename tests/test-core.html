@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>微光花园 · 内核测试</title>
+  <style>
+    body { max-width: 860px; margin: 40px auto; padding: 0 24px; background: #f4eee1; color: #1d3b31; font: 15px/1.7 "Segoe UI", "Microsoft YaHei", sans-serif; }
+    h1 { font: 700 30px/1.4 Georgia, "SimSun", serif; }
+    .summary { padding: 12px 18px; border-radius: 14px; background: #fffbf2; border: 1px solid #d8d2c1; }
+    .passed { color: #22634f; }
+    .failed { color: #a23f32; }
+    li { margin: 4px 0; }
+    pre { overflow-wrap: anywhere; white-space: pre-wrap; }
+    [data-test-status="passed"] .summary { border-color: #7db99c; }
+    [data-test-status="failed"] .summary { border-color: #d99787; }
+  </style>
+</head>
+<body>
+  <h1>微光花园 · 内核测试</h1>
+  <p>这个页面直接验证数据规则与程序化花朵绘制，不需要服务器或安装依赖。</p>
+  <div class="summary" id="summary">正在运行测试…</div>
+  <ol id="results"></ol>
+  <script src="../garden-core.js"></script>
+  <script src="../garden-art.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const core = window.TinyWins;
+      const art = window.GardenArt;
+      const results = [];
+      let failed = 0;
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message || '断言失败');
+      }
+
+      function equal(actual, expected, message) {
+        if (actual !== expected) {
+          throw new Error((message || '值不相等') + '：期望 ' + JSON.stringify(expected) + '，得到 ' + JSON.stringify(actual));
+        }
+      }
+
+      function throwsCode(fn, code) {
+        let caught = null;
+        try { fn(); } catch (error) { caught = error; }
+        assert(caught, '预期会抛出 ' + code);
+        equal(caught.code, code, '错误代码');
+      }
+
+      function test(name, fn) {
+        try {
+          fn();
+          results.push({ name: name, ok: true });
+        } catch (error) {
+          failed += 1;
+          results.push({ name: name, ok: false, error: String(error && error.message || error) });
+        }
+      }
+
+      const at = function (y, m, d, h, min) { return new Date(y, m - 1, d, h || 0, min || 0, 0, 0); };
+      const ALL = ['study', 'create', 'body', 'kind', 'life'];
+
+      test('文字会去掉首尾空白并折叠连续空白', function () {
+        equal(core.normalizeText('  今天\n  做了一件\t小事  '), '今天 做了一件 小事');
+        equal(core.normalizeText(null), '');
+        equal(core.normalizeText(123), '');
+      });
+
+      test('空白或超长内容会被拒绝', function () {
+        throwsCode(function () { core.createEntry('   ', 'life', at(2026, 12, 16, 10, 0)); }, 'EMPTY_TEXT');
+        throwsCode(function () { core.createEntry(new Array(122).join('好'), 'life', at(2026, 12, 16, 10, 0)); }, 'TEXT_TOO_LONG');
+      });
+
+      test('创建条目会标准化时间并保留合法输入', function () {
+        const entry = core.createEntry('  读了一页书\n', 'study', at(2026, 12, 16, 8, 30), 'entry-1');
+        equal(entry.id, 'entry-1');
+        equal(entry.text, '读了一页书');
+        equal(entry.category, 'study');
+        equal(entry.createdAt, at(2026, 12, 16, 8, 30).toISOString());
+      });
+
+      test('未知分类归入日常，不安全 ID 会被替换', function () {
+        const entry = core.createEntry('喝了一杯水', 'unknown-category', at(2026, 12, 16, 9, 0), '"><script>');
+        equal(entry.category, 'life');
+        assert(core.isSafeId(entry.id), '新 ID 应当是安全的');
+        assert(entry.id !== '"><script>', '危险 ID 不应保留');
+      });
+
+      test('普通对象只有合法字段才会被保留', function () {
+        equal(core.normalizeEntry(null), null);
+        equal(core.normalizeEntry([]), null);
+        equal(core.normalizeEntry({ text: '', category: 'life', createdAt: '2026-12-16T00:00:00Z' }), null);
+        equal(core.normalizeEntry({ text: '好', category: 'life', createdAt: '不是日期' }), null);
+        const normalized = core.normalizeEntry({ id: 'abc', text: '  一小步  ', category: 'kind', createdAt: '2026-12-16T01:02:03.000Z' });
+        equal(normalized.id, 'abc');
+        equal(normalized.text, '一小步');
+        equal(normalized.createdAt, '2026-12-16T01:02:03.000Z');
+      });
+
+      test('损坏的 JSON 与错误格式会分别报错', function () {
+        throwsCode(function () { core.parseImport('{oops'); }, 'INVALID_JSON');
+        throwsCode(function () { core.parseImport('{"app":"something-else","entries":[]}'); }, 'INVALID_FORMAT');
+        throwsCode(function () { core.parseImport('{"hello":"world"}'); }, 'INVALID_FORMAT');
+      });
+
+      test('导入时可以跳过无效、重复和数组噪声', function () {
+        const raw = JSON.stringify({
+          app: 'tiny-wins', version: 1, entries: [
+            { id: 'one', text: '第一条', category: 'body', createdAt: '2026-12-15T10:00:00.000Z' },
+            { id: 'one', text: '重复 ID', category: 'body', createdAt: '2026-12-15T10:01:00.000Z' },
+            { id: 'two', text: '', category: 'body', createdAt: '2026-12-15T10:02:00.000Z' },
+            { id: 'three', text: '第三条', category: 'nope', createdAt: '2026-12-15T10:03:00.000Z' },
+            'not-an-object',
+          ],
+        });
+        const parsed = core.parseImport(raw);
+        equal(parsed.total, 5);
+        equal(parsed.entries.length, 2);
+        equal(parsed.skipped, 3);
+        equal(parsed.entries[1].category, 'life');
+      });
+
+      test('纯数组备份也可以读取', function () {
+        const parsed = core.parseImport(JSON.stringify([
+          { id: 'a', text: '小事', category: 'study', createdAt: '2026-12-16T02:00:00Z' },
+        ]));
+        equal(parsed.entries.length, 1);
+        equal(parsed.skipped, 0);
+      });
+
+      test('合并导入不会重复种下同一 ID', function () {
+        const existing = [core.createEntry('原来的一朵', 'life', at(2026, 12, 15, 9, 0), 'existing')];
+        const incoming = [existing[0], core.createEntry('新的一朵', 'kind', at(2026, 12, 16, 9, 0), 'new-one')];
+        const merged = core.mergeEntries(existing, incoming);
+        equal(merged.length, 2);
+        equal(merged[0].id, 'existing');
+        equal(merged[1].id, 'new-one');
+      });
+
+      test('备份可往返且条目按时间排序', function () {
+        const late = core.createEntry('晚一点的', 'study', at(2026, 12, 16, 12, 0), 'late');
+        const earlier = core.createEntry('早一点的', 'life', at(2026, 12, 16, 8, 0), 'early');
+        const backup = core.serializeBackup([late, earlier], at(2026, 12, 16, 13, 0));
+        const parsed = JSON.parse(backup);
+        equal(parsed.app, 'tiny-wins');
+        equal(parsed.version, 1);
+        equal(parsed.exportedAt, at(2026, 12, 16, 13, 0).toISOString());
+        equal(parsed.entries[0].id, 'early');
+        equal(parsed.entries[1].id, 'late');
+        equal(core.parseImport(backup).entries.length, 2);
+      });
+
+      test('连续天数包含今天并跨过昨天延续', function () {
+        const now = at(2026, 12, 16, 12, 0);
+        const entries = [
+          core.createEntry('今天', 'life', at(2026, 12, 16, 8, 0), 'a'),
+          core.createEntry('昨天', 'life', at(2026, 12, 15, 8, 0), 'b'),
+          core.createEntry('前天', 'life', at(2026, 12, 14, 8, 0), 'c'),
+          core.createEntry('更早', 'life', at(2026, 12, 12, 8, 0), 'd'),
+          core.createEntry('另一朵前天', 'life', at(2026, 12, 14, 9, 0), 'e'),
+        ];
+        const stats = core.calculateStats(entries, now);
+        equal(stats.total, 5);
+        equal(stats.streak, 3);
+        equal(stats.dayCount, 4);
+      });
+
+      test('今天还没写时，截止昨天的连续天数仍然保留', function () {
+        const now = at(2026, 12, 16, 12, 0);
+        const entries = [
+          core.createEntry('昨天', 'life', at(2026, 12, 15, 8, 0), 'a'),
+          core.createEntry('前天', 'life', at(2026, 12, 14, 8, 0), 'b'),
+          core.createEntry('大前天', 'life', at(2026, 12, 13, 8, 0), 'c'),
+        ];
+        equal(core.calculateStats(entries, now).streak, 3);
+        equal(core.calculateStats([], now).streak, 0);
+        equal(core.calculateStats([core.createEntry('上周', 'life', at(2026, 12, 8, 8, 0), 'old')], now).streak, 0);
+      });
+
+      test('本周新芽只统计最近七个自然日的条目', function () {
+        const now = at(2026, 12, 16, 12, 0);
+        const entries = [
+          core.createEntry('今天', 'life', at(2026, 12, 16, 8, 0), 'a'),
+          core.createEntry('今天第二朵', 'life', at(2026, 12, 16, 9, 0), 'b'),
+          core.createEntry('七天前零点', 'life', at(2026, 12, 10, 0, 0), 'c'),
+          core.createEntry('七天前再早一分钟', 'life', at(2026, 12, 9, 23, 59), 'd'),
+        ];
+        equal(core.calculateStats(entries, now).weekCount, 3);
+      });
+
+      test('时间线按日期倒序分组，日期内部也按时间倒序', function () {
+        const entries = [
+          core.createEntry('早上', 'life', at(2026, 12, 16, 8, 0), 'a'),
+          core.createEntry('晚上', 'life', at(2026, 12, 15, 22, 0), 'b'),
+          core.createEntry('中午', 'life', at(2026, 12, 16, 12, 0), 'c'),
+        ];
+        const groups = core.groupEntriesByDay(entries);
+        equal(groups.length, 2);
+        equal(groups[0].date, '2026-12-16');
+        equal(groups[0].entries[0].id, 'c');
+        equal(groups[0].entries[1].id, 'a');
+        equal(groups[1].date, '2026-12-15');
+      });
+
+      test('花园只显示最新的指定数量，并从左到右按时间排', function () {
+        const entries = [];
+        for (let i = 0; i < 15; i += 1) {
+          entries.push(core.createEntry('第 ' + i + ' 朵', 'life', at(2026, 12, 16, 0, i), 'id-' + i));
+        }
+        const visible = core.getFlowerEntries(entries, 12);
+        equal(visible.length, 12);
+        equal(visible[0].id, 'id-3');
+        equal(visible[11].id, 'id-14');
+      });
+
+      test('种子哈希和伪随机数稳定且可复现', function () {
+        equal(core.hashString('微光'), core.hashString('微光'));
+        assert(core.hashString('微光') !== core.hashString('花园'), '不同输入应得到不同哈希');
+        const a = core.mulberry32(1234);
+        const b = core.mulberry32(1234);
+        for (let i = 0; i < 20; i += 1) {
+          const value = a();
+          equal(value, b());
+          assert(value >= 0 && value < 1, '随机数应在 [0, 1) 内');
+        }
+      });
+
+      test('示范花园包含八朵完整且分类丰富的微光', function () {
+        const demo = core.demoEntries(at(2026, 12, 16, 12, 0));
+        equal(demo.length, 8);
+        const categories = new Set(demo.map(function (entry) { return entry.category; }));
+        equal(categories.size, 5);
+        equal(core.calculateStats(demo, at(2026, 12, 16, 12, 0)).streak, 5);
+        equal(core.getFlowerEntries(demo, 12).length, 8);
+      });
+
+      test('花与叶的渐变定义覆盖所有分类', function () {
+        const defs = art.buildDefs();
+        ALL.forEach(function (key) {
+          assert(defs.indexOf('id="petal-' + key + '"') >= 0, '缺少 ' + key + ' 的花瓣渐变');
+        });
+        assert(defs.indexOf('id="leafGrad"') >= 0, '缺少叶片渐变');
+        assert(defs.indexOf('id="bloomGlow"') >= 0, '缺少微光渐变');
+      });
+
+      test('每一朵花都对应一个条目，最多显示十二朵', function () {
+        const entries = [];
+        for (let i = 0; i < 18; i += 1) {
+          entries.push(core.createEntry('一件小事 ' + i, ALL[i % ALL.length], at(2026, 12, 16, 0, i), 'flower-' + i));
+        }
+        equal((art.buildFlowers(entries, 12).match(/class="garden-flower"/g) || []).length, 12);
+        equal((art.buildFlowers(entries.slice(0, 3), 12).match(/class="garden-flower"/g) || []).length, 3);
+        equal(art.buildFlowers([], 12), '');
+      });
+
+      test('同一朵微光总是长出同一朵花，不同微光会变化', function () {
+        const one = core.createEntry('同一件小事', 'study', at(2026, 12, 16, 8, 0), 'stable-id');
+        const two = core.createEntry('另一件小事', 'study', at(2026, 12, 16, 8, 0), 'other-id');
+        equal(art.buildFlower(one, 0, 1), art.buildFlower(one, 0, 1));
+        assert(art.buildFlower(one, 0, 1) !== art.buildFlower(two, 0, 1), '不同微光应产生不同形态');
+      });
+
+      test('用户文字不会进入 SVG 标记，脚本内容不会被执行', function () {
+        // Split the literal closing tag so the HTML parser keeps this inline test script intact.
+        const bad = core.createEntry('<scr' + 'ipt>window.__pwned=1</scr' + 'ipt><img src=x onerror=alert(1)>', 'create', at(2026, 12, 16, 8, 0), 'xss-check');
+        const markup = art.buildFlowers([bad], 12);
+        assert(markup.indexOf('<scr' + 'ipt') < 0, '花里不应出现 script 标签');
+        assert(markup.indexOf('window.__pwned') < 0, '花里不应出现用户文字');
+        assert(markup.indexOf('&lt;') < 0, '花里不应插入转义后的文字');
+        assert(markup.indexOf('data-id="xss-check"') >= 0, '只应保留安全 ID 作为数据关联');
+        assert(typeof window.__pwned === 'undefined', '测试文字不应被执行');
+      });
+
+      test('生成的花朵 SVG 可以被严格解析且没有 NaN', function () {
+        const entries = core.demoEntries(at(2026, 12, 16, 12, 0));
+        const markup = art.buildFlowers(entries, 12);
+        assert(!/NaN|undefined/.test(markup), 'SVG 不应包含 NaN 或 undefined');
+        const doc = new DOMParser().parseFromString(
+          '<svg xmlns="http://www.w3.org/2000/svg"><defs>' + art.buildDefs() + '</defs>' + markup + '</svg>',
+          'image/svg+xml'
+        );
+        assert(!doc.querySelector('parsererror'), '生成的标记应当是良构 SVG');
+        equal(doc.querySelectorAll('.garden-flower').length, 8);
+        equal(doc.querySelectorAll('.mini-flower').length, 0);
+        assert(art.miniFlower('study').indexOf('<svg') === 0, '时间线应获得小花瓣 SVG');
+      });
+
+      const body = document.body;
+      const summary = document.getElementById('summary');
+      const list = document.getElementById('results');
+      body.dataset.testStatus = failed ? 'failed' : 'passed';
+      body.dataset.testsPassed = String(results.length - failed);
+      body.dataset.testsFailed = String(failed);
+      document.title = failed ? 'FAILED · 微光花园内核测试' : 'PASSED · 微光花园内核测试';
+      summary.innerHTML = failed
+        ? '<strong class="failed">' + failed + ' 项失败</strong>，' + (results.length - failed) + ' / ' + results.length + ' 项通过。'
+        : '<strong class="passed">全部 ' + results.length + ' 项测试通过。</strong>';
+      results.forEach(function (result) {
+        const li = document.createElement('li');
+        li.className = result.ok ? 'passed' : 'failed';
+        li.textContent = (result.ok ? '✓ ' : '✗ ') + result.name + (result.ok ? '' : ' — ' + result.error);
+        list.appendChild(li);
+      });
+      window.__tinyWinsTests = { passed: results.length - failed, failed: failed, results: results };
+    })();
+  </script>
+</body>
+</html>

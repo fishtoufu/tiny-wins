@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="微光花园：把每天的一小步，种成一座花园。一个无需安装、只保存在你浏览器里的温柔小事日记。">
+  <meta name="theme-color" content="#f4eee1">
+  <meta property="og:title" content="微光花园 · Tiny Wins">
+  <meta property="og:description" content="把今天的小小好事，种成一座花园。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://fishtoufu.github.io/tiny-wins/">
+  <meta property="og:image" content="https://fishtoufu.github.io/tiny-wins/docs/preview.png">
+  <meta property="og:image:alt" content="微光花园界面：奶油色纸面上，一块开着八朵彩色小花的绿色花园。">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>微光花园 · 把今天的小小好事，种成一座花园</title>
+  <link rel="canonical" href="https://fishtoufu.github.io/tiny-wins/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#win-input">跳到写下微光</a>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="微光花园，回到首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" focusable="false">
+          <circle cx="24" cy="24" r="23" fill="#204b3d"/>
+          <path d="M24 35V21" fill="none" stroke="#f5d795" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M24 27c-8 0-11-4-11-9 7 0 11 3 11 9Z" fill="#8fbea0"/>
+          <path d="M24 23c7 0 10-4 10-8-6 0-10 3-10 8Z" fill="#b8d7b2"/>
+          <circle cx="24" cy="16.5" r="4.6" fill="#f4bc60"/>
+          <circle cx="24" cy="16.5" r="1.8" fill="#fff0b8"/>
+        </svg>
+      </span>
+      <span class="brand-copy">
+        <span class="brand-name">微光花园</span>
+        <span class="brand-latin">TINY WINS</span>
+      </span>
+    </a>
+    <p class="header-date" id="today-label"></p>
+    <div class="header-actions">
+      <button class="quiet-button data-action" id="export-btn" type="button" title="把所有记录备份为 JSON 文件">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4.5 17.5v1.3a1.7 1.7 0 0 0 1.7 1.7h11.6a1.7 1.7 0 0 0 1.7-1.7v-1.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>导出花园</span>
+      </button>
+      <button class="quiet-button data-action" id="import-btn" type="button" title="从备份的 JSON 文件里找回花园">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4.5 17.5v1.3a1.7 1.7 0 0 0 1.7 1.7h11.6a1.7 1.7 0 0 0 1.7-1.7v-1.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>导入备份</span>
+      </button>
+      <input id="import-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div class="demo-banner" id="demo-banner" hidden>
+    <div class="demo-banner-copy">
+      <span class="demo-pip" aria-hidden="true"></span>
+      <strong>示范花园</strong>
+      <span>这些是示例微光，只供参观，不会保存到你的花园里。</span>
+    </div>
+    <a class="demo-exit" href="index.html">
+      开始我的花园
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+
+  <main class="page-shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="intro">
+        <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>SMALL THINGS, WELL KEPT</p>
+        <h1 id="hero-title">把今天的<span class="title-mark">小小好事</span>，<br><em>种成一座花园。</em></h1>
+        <p class="lede">不用等到了不起的那一天。读了一页书、好好吃了一顿饭、把想说的话说出口——每一件认真做过的小事，都值得被记住。</p>
+
+        <div class="stats" aria-label="花园统计">
+          <div class="stat">
+            <span class="stat-value"><span id="stat-total">0</span><span class="stat-sprout" aria-hidden="true">✿</span></span>
+            <span class="stat-label">朵微光</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value"><span id="stat-streak">0</span><span class="stat-unit">天</span></span>
+            <span class="stat-label">连续灌溉</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value"><span id="stat-week">0</span><span class="stat-unit">件</span></span>
+            <span class="stat-label">本周新芽</span>
+          </div>
+        </div>
+
+        <form class="composer" id="win-form" novalidate>
+          <div class="composer-top">
+            <label class="composer-prompt" for="win-input">今天，你为自己种下了什么？</label>
+            <span class="counter" aria-label="字数"><span id="char-count">0</span><span class="counter-total">/120</span></span>
+          </div>
+          <label class="visually-hidden" for="win-input">写下今天做成的一件小事</label>
+          <textarea id="win-input" name="win" rows="2" maxlength="120" placeholder="比如：把拖延了一周的那封邮件，终于发出去了。" autocomplete="off" spellcheck="false"></textarea>
+          <fieldset class="category-fieldset">
+            <legend>它更像哪一种微光？</legend>
+            <div class="category-options">
+              <input class="visually-hidden" type="radio" name="category" id="cat-study" value="study">
+              <label for="cat-study" style="--cat:#e39152;--soft:#fae4d3"><span class="choice-dot" aria-hidden="true"></span>学习</label>
+              <input class="visually-hidden" type="radio" name="category" id="cat-create" value="create">
+              <label for="cat-create" style="--cat:#dd6c65;--soft:#f9dcd7"><span class="choice-dot" aria-hidden="true"></span>创造</label>
+              <input class="visually-hidden" type="radio" name="category" id="cat-body" value="body">
+              <label for="cat-body" style="--cat:#d9a233;--soft:#faebc8"><span class="choice-dot" aria-hidden="true"></span>身体</label>
+              <input class="visually-hidden" type="radio" name="category" id="cat-kind" value="kind">
+              <label for="cat-kind" style="--cat:#dc8da8;--soft:#fae0e7"><span class="choice-dot" aria-hidden="true"></span>温柔</label>
+              <input class="visually-hidden" type="radio" name="category" id="cat-life" value="life" checked>
+              <label for="cat-life" style="--cat:#7b9bd0;--soft:#e0eaf7"><span class="choice-dot" aria-hidden="true"></span>日常</label>
+            </div>
+          </fieldset>
+          <div class="composer-bottom">
+            <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+            <button class="plant-button" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5c.7 5.4 3.6 8.3 9 9-5.4.7-8.3 3.6-9 9-.7-5.4-3.6-8.3-9-9 5.4-.7 8.3-3.6 9-9Z" fill="currentColor"/></svg>
+              <span>种下这一点微光</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <section class="garden-card" aria-labelledby="garden-heading">
+        <div class="garden-topbar">
+          <div>
+            <p class="garden-overline">MY QUIET MEADOW</p>
+            <h2 id="garden-heading">我的花园</h2>
+          </div>
+          <div class="garden-badge"><span class="badge-light" aria-hidden="true"></span><span id="garden-count">等待第一颗种子</span></div>
+        </div>
+
+        <div class="garden-canvas" id="garden-canvas">
+          <svg id="garden-svg" viewBox="0 0 760 620" role="img" aria-labelledby="garden-svg-title garden-svg-desc">
+            <title id="garden-svg-title">微光花园的插画草地</title>
+            <desc id="garden-svg-desc">每记录一件小事，草地上就会长出一朵花。花朵的颜色代表不同类别的微光。</desc>
+            <defs>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#b7d7cd"/>
+                <stop offset="0.42" stop-color="#d8e9dc"/>
+                <stop offset="0.72" stop-color="#f5eed8"/>
+                <stop offset="1" stop-color="#f8e3bf"/>
+              </linearGradient>
+              <radialGradient id="sunHalo" cx="0.5" cy="0.5" r="0.5">
+                <stop offset="0" stop-color="#ffe7a1" stop-opacity="0.88"/>
+                <stop offset="0.48" stop-color="#ffe7a1" stop-opacity="0.28"/>
+                <stop offset="1" stop-color="#ffe7a1" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="sunGrad" x1="0" y1="0" x2="0.8" y2="1">
+                <stop offset="0" stop-color="#ffe7a0"/>
+                <stop offset="1" stop-color="#f4b653"/>
+              </linearGradient>
+              <linearGradient id="grassGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3d7861"/>
+                <stop offset="0.55" stop-color="#295947"/>
+                <stop offset="1" stop-color="#173b32"/>
+              </linearGradient>
+              <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#b1d1b7"/>
+                <stop offset="1" stop-color="#8fb8a1"/>
+              </linearGradient>
+              <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#88b59a"/>
+                <stop offset="1" stop-color="#63977e"/>
+              </linearGradient>
+            </defs>
+            <defs id="flower-defs"></defs>
+
+            <rect width="760" height="620" fill="url(#skyGrad)"/>
+            <circle cx="596" cy="118" r="148" fill="url(#sunHalo)"/>
+            <circle cx="596" cy="118" r="48" fill="url(#sunGrad)"/>
+            <circle cx="582" cy="103" r="27" fill="#fff1bd" opacity="0.27"/>
+
+            <g class="cloud cloud-one" fill="#fffaf0" opacity="0.56">
+              <circle cx="129" cy="126" r="25"/>
+              <circle cx="157" cy="110" r="37"/>
+              <circle cx="190" cy="123" r="27"/>
+              <rect x="103" y="122" width="117" height="30" rx="15"/>
+            </g>
+            <g class="cloud cloud-two" fill="#fffaf0" opacity="0.38">
+              <circle cx="377" cy="86" r="21"/>
+              <circle cx="404" cy="72" r="30"/>
+              <circle cx="433" cy="84" r="23"/>
+              <rect x="356" y="83" width="105" height="26" rx="13"/>
+            </g>
+            <g class="birds" fill="none" stroke="#376256" stroke-width="2" stroke-linecap="round" opacity="0.34">
+              <path d="M322 174q8-8 15 0q7-8 15 0"/>
+              <path d="M364 153q5-5 10 0q5-5 10 0"/>
+              <path d="M674 206q5-5 10 0q5-5 10 0"/>
+            </g>
+
+            <path d="M0 390C78 352 154 349 231 380C315 414 388 340 477 357C566 374 632 372 760 324V620H0Z" fill="url(#hillBack)"/>
+            <g fill="#74a58e" opacity="0.55">
+              <circle cx="57" cy="397" r="29"/><circle cx="83" cy="384" r="34"/><circle cx="110" cy="400" r="27"/><rect x="68" y="397" width="50" height="26" rx="12"/>
+              <circle cx="671" cy="364" r="20"/><circle cx="692" cy="348" r="27"/><circle cx="717" cy="364" r="24"/><rect x="677" y="364" width="43" height="20" rx="10"/>
+            </g>
+            <path d="M0 459C108 407 208 420 316 446C419 471 515 403 620 419C677 428 724 433 760 418V620H0Z" fill="url(#hillMid)"/>
+
+            <g class="meadow-specks" fill="#e5efcf" opacity="0.42">
+              <circle cx="119" cy="475" r="2.6"/><circle cx="187" cy="446" r="1.7"/><circle cx="253" cy="483" r="2"/>
+              <circle cx="429" cy="456" r="2.3"/><circle cx="511" cy="444" r="1.6"/><circle cx="598" cy="460" r="2.2"/>
+              <circle cx="690" cy="449" r="1.7"/>
+            </g>
+
+            <path d="M0 514C102 489 199 491 306 511C409 531 511 500 613 498C682 497 727 507 760 503V620H0Z" fill="url(#grassGrad)"/>
+            <path d="M0 584C146 562 276 598 433 584C560 573 669 558 760 575V620H0Z" fill="#14362d" opacity="0.42"/>
+            <g class="grass-tufts" fill="none" stroke="#94c9a6" stroke-width="2.2" stroke-linecap="round" opacity="0.27">
+              <path d="M48 545c2-9 6-15 10-20m0 20c1-8 5-13 10-17m-9 17c-1-5-4-9-8-12"/>
+              <path d="M710 552c2-8 6-14 10-18m0 18c1-7 5-12 9-15m-8 15c-1-5-4-8-8-11"/>
+              <path d="M51 605c3-10 8-17 14-23m0 23c2-9 6-15 12-19m-12 19c-1-6-4-11-9-15"/>
+              <path d="M688 601c3-8 7-13 12-17m0 17c2-7 6-11 10-14m-10 14c-1-5-4-8-8-11"/>
+            </g>
+
+            <g class="fireflies" fill="#ffe7a5">
+              <circle class="firefly f1" cx="82" cy="297" r="2.4"/>
+              <circle class="firefly f2" cx="222" cy="271" r="1.8"/>
+              <circle class="firefly f3" cx="478" cy="239" r="2.2"/>
+              <circle class="firefly f4" cx="680" cy="309" r="2.7"/>
+              <circle class="firefly f5" cx="326" cy="315" r="1.6"/>
+              <circle class="firefly f6" cx="142" cy="345" r="1.4"/>
+              <circle class="firefly f7" cx="541" cy="304" r="1.5"/>
+            </g>
+            <g id="flower-layer"></g>
+          </svg>
+
+          <div class="garden-empty" id="garden-empty" hidden>
+            <svg class="empty-sprout" viewBox="0 0 60 58" aria-hidden="true" focusable="false">
+              <path d="M30 55V26" fill="none" stroke="#cfe7c8" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M30 39C15 40 8 30 8 18c14 1 22 9 22 21Z" fill="#8bc49f"/>
+              <path d="M30 32C44 33 51 24 52 13 38 14 30 21 30 32Z" fill="#a8d4ad"/>
+              <circle cx="30" cy="22" r="4" fill="#f6ca71"/>
+            </svg>
+            <p class="garden-empty-title">花园还静悄悄的。</p>
+            <p class="garden-empty-copy">写下第一件小事，这里就会多一朵花。</p>
+            <a class="garden-empty-link" href="?demo=1">先看看花开的样子
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+          <div class="garden-tooltip" id="garden-tooltip" role="tooltip" aria-hidden="true" hidden>
+            <span class="tooltip-tag" id="tooltip-tag"></span>
+            <p class="tooltip-text" id="tooltip-text"></p>
+            <time class="tooltip-time" id="tooltip-time"></time>
+          </div>
+        </div>
+
+        <div class="garden-footer">
+          <span class="garden-quote">“每一朵花，都是一件你认真做过的事。”</span>
+          <span class="garden-hint">点一下花朵，找到那一天</span>
+        </div>
+      </section>
+    </section>
+
+    <section class="journal" aria-labelledby="journal-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>THE DAYS, IN BLOOM</p>
+          <h2 id="journal-heading">日子留下的痕迹</h2>
+        </div>
+        <p class="journal-count" id="journal-count">等待第一个故事</p>
+      </div>
+      <div class="journal-list" id="journal-list"></div>
+      <div class="journal-empty" id="journal-empty" hidden>
+        <p>还没有故事。</p>
+        <p>第一朵花，随时可以开。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">
+      <span class="footer-mark" aria-hidden="true">✿</span>
+      <span>微光花园</span>
+    </div>
+    <p>写给自己，不写给算法。所有记录只保存在当前浏览器里。</p>
+    <p class="footer-small">Made with patience · <a href="https://github.com/fishtoufu/tiny-wins" target="_blank" rel="noopener">源代码在 GitHub</a></p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-message"></span>
+    <button id="toast-action" type="button" hidden></button>
+  </div>
+
+  <noscript>
+    <div class="noscript-card">这座花园需要 JavaScript 才能开花。请启用 JavaScript 后重新打开本页。</div>
+  </noscript>
+
+  <script src="garden-core.js"></script>
+  <script src="garden-art.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+
+# Optional local tooling
+node_modules/
+__pycache__/
+.venv/
+venv/
